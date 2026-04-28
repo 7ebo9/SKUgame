@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SKU Approval Dashboard — Nutriversum</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0f0f11;
+    --surface: #18181c;
+    --surface2: #222228;
+    --border: #2e2e38;
+    --text: #e8e8f0;
+    --muted: #7a7a90;
+    --high: #22c55e;
+    --high-bg: #052010;
+    --high-border: #14532d;
+    --med: #f59e0b;
+    --med-bg: #1c1204;
+    --med-border: #78350f;
+    --low: #ef4444;
+    --low-bg: #1c0505;
+    --low-border: #7f1d1d;
+    --approved: #3b82f6;
+    --approved-bg: #0a1628;
+    --accent: #a78bfa;
+    --radius: 10px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--text); font-family: 'Syne', sans-serif; min-height: 100vh; }
+  header {
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding: 18px 28px;
+    display: flex; align-items: center; justify-content: space-between;
+    position: sticky; top: 0; z-index: 100;
+  }
+  .logo { font-size: 18px; font-weight: 800; letter-spacing: -0.5px; }
+  .logo span { color: var(--accent); }
+  .header-stats { display: flex; gap: 20px; align-items: center; }
+  .stat-pill {
+    display: flex; align-items: center; gap: 7px;
+    background: var(--surface2); border: 1px solid var(--border);
+    border-radius: 20px; padding: 5px 14px; font-family: 'DM Mono', monospace;
+    font-size: 12px;
+  }
+  .stat-dot { width: 8px; height: 8px; border-radius: 50%; }
+  .export-btn {
+    background: var(--accent); color: #0f0f11; border: none;
+    padding: 9px 20px; border-radius: 8px; font-family: 'Syne', sans-serif;
+    font-weight: 700; font-size: 13px; cursor: pointer; transition: opacity .15s;
+  }
+  .export-btn:hover { opacity: .85; }
+  .filters {
+    padding: 16px 28px; background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    display: flex; gap: 10px; align-items: center; flex-wrap: wrap;
+  }
+  .filter-btn {
+    padding: 6px 16px; border-radius: 20px; border: 1px solid var(--border);
+    background: transparent; color: var(--muted); cursor: pointer;
+    font-family: 'Syne', sans-serif; font-size: 13px; font-weight: 600;
+    transition: all .15s;
+  }
+  .filter-btn:hover, .filter-btn.active { border-color: var(--accent); color: var(--accent); background: rgba(167,139,250,.08); }
+  .search-box {
+    margin-left: auto; background: var(--surface2); border: 1px solid var(--border);
+    border-radius: 8px; padding: 7px 14px; color: var(--text);
+    font-family: 'DM Mono', monospace; font-size: 13px; width: 240px;
+    outline: none; transition: border-color .15s;
+  }
+  .search-box:focus { border-color: var(--accent); }
+  .search-box::placeholder { color: var(--muted); }
+  .progress-bar-wrap { padding: 12px 28px; background: var(--bg); border-bottom: 1px solid var(--border); }
+  .progress-label { font-size: 12px; color: var(--muted); font-family: 'DM Mono', monospace; margin-bottom: 6px; }
+  .progress-track { height: 4px; background: var(--surface2); border-radius: 2px; overflow: hidden; }
+  .progress-fill { height: 100%; background: linear-gradient(90deg, var(--approved), var(--accent)); border-radius: 2px; transition: width .4s ease; }
+  .main { padding: 20px 28px; display: flex; flex-direction: column; gap: 10px; }
+  .card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius); overflow: hidden;
+    transition: border-color .15s;
+  }
+  .card:hover { border-color: #444; }
+  .card.approved { border-color: var(--approved); background: var(--approved-bg); }
+  .card.corrected { border-color: var(--accent); background: rgba(167,139,250,.05); }
+  .card.skipped { opacity: .45; }
+  .card-top {
+    display: grid; grid-template-columns: 1fr auto;
+    align-items: center; padding: 14px 18px; gap: 12px;
+    cursor: pointer; user-select: none;
+  }
+  .card-left { display: flex; align-items: center; gap: 14px; min-width: 0; }
+  .row-num { font-family: 'DM Mono', monospace; font-size: 11px; color: var(--muted); min-width: 28px; }
+  .product-info { min-width: 0; }
+  .product-title { font-size: 14px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .product-variant { font-size: 12px; color: var(--muted); font-family: 'DM Mono', monospace; margin-top: 2px; }
+  .card-right { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
+  .conf-badge {
+    font-family: 'DM Mono', monospace; font-size: 11px; font-weight: 500;
+    padding: 3px 10px; border-radius: 4px; text-transform: uppercase; letter-spacing: .5px;
+  }
+  .conf-high { background: var(--high-bg); color: var(--high); border: 1px solid var(--high-border); }
+  .conf-medium { background: var(--med-bg); color: var(--med); border: 1px solid var(--med-border); }
+  .conf-low { background: var(--low-bg); color: var(--low); border: 1px solid var(--low-border); }
+  .conf-approved { background: var(--approved-bg); color: var(--approved); border: 1px solid #1e3a5f; }
+  .conf-corrected { background: rgba(167,139,250,.1); color: var(--accent); border: 1px solid rgba(167,139,250,.3); }
+  .sku-preview {
+    font-family: 'DM Mono', monospace; font-size: 13px; font-weight: 500;
+    color: var(--text); background: var(--surface2); border: 1px solid var(--border);
+    padding: 4px 10px; border-radius: 5px; min-width: 90px; text-align: center;
+  }
+  .score-ring {
+    width: 36px; height: 36px; border-radius: 50%; display: flex;
+    align-items: center; justify-content: center;
+    font-family: 'DM Mono', monospace; font-size: 11px; font-weight: 500;
+    border: 2px solid;
+  }
+  .score-high { border-color: var(--high); color: var(--high); }
+  .score-medium { border-color: var(--med); color: var(--med); }
+  .score-low { border-color: var(--low); color: var(--low); }
+  .card-body { display: none; padding: 0 18px 16px; border-top: 1px solid var(--border); }
+  .card-body.open { display: block; }
+  .section-label { font-size: 11px; color: var(--muted); font-family: 'DM Mono', monospace; text-transform: uppercase; letter-spacing: 1px; margin: 14px 0 8px; }
+  .suggestions { display: flex; flex-direction: column; gap: 6px; }
+  .suggestion-row {
+    display: grid; grid-template-columns: 1fr auto auto;
+    align-items: center; gap: 10px;
+    background: var(--surface2); border: 1px solid var(--border);
+    border-radius: 7px; padding: 10px 14px; cursor: pointer; transition: all .15s;
+  }
+  .suggestion-row:hover { border-color: var(--accent); background: rgba(167,139,250,.06); }
+  .suggestion-row.selected { border-color: var(--accent); background: rgba(167,139,250,.12); }
+  .sug-name { font-size: 13px; font-weight: 600; }
+  .sug-meta { font-size: 11px; color: var(--muted); font-family: 'DM Mono', monospace; margin-top: 2px; }
+  .sug-sku { font-family: 'DM Mono', monospace; font-size: 13px; color: var(--accent); font-weight: 500; }
+  .sug-score { font-family: 'DM Mono', monospace; font-size: 11px; color: var(--muted); }
+  .manual-section { display: flex; gap: 8px; margin-top: 6px; }
+  .manual-input {
+    flex: 1; background: var(--surface2); border: 1px solid var(--border);
+    border-radius: 7px; padding: 9px 14px; color: var(--text);
+    font-family: 'DM Mono', monospace; font-size: 13px; outline: none;
+    transition: border-color .15s;
+  }
+  .manual-input:focus { border-color: var(--accent); }
+  .manual-input::placeholder { color: var(--muted); }
+  .actions { display: flex; gap: 8px; margin-top: 14px; }
+  .btn {
+    padding: 8px 18px; border-radius: 7px; border: 1px solid;
+    font-family: 'Syne', sans-serif; font-weight: 700; font-size: 13px;
+    cursor: pointer; transition: all .15s;
+  }
+  .btn-approve { background: rgba(34,197,94,.12); border-color: var(--high); color: var(--high); }
+  .btn-approve:hover { background: rgba(34,197,94,.22); }
+  .btn-correct { background: rgba(167,139,250,.12); border-color: var(--accent); color: var(--accent); }
+  .btn-correct:hover { background: rgba(167,139,250,.22); }
+  .btn-skip { background: transparent; border-color: var(--border); color: var(--muted); }
+  .btn-skip:hover { border-color: var(--muted); }
+  .btn-undo { background: transparent; border-color: var(--border); color: var(--muted); margin-left: auto; }
+  .btn-undo:hover { border-color: var(--low); color: var(--low); }
+  .empty-state { text-align: center; padding: 60px 20px; color: var(--muted); font-size: 15px; }
+  .kbd-hint { font-family: 'DM Mono', monospace; font-size: 11px; color: var(--muted); padding: 8px 28px 14px; }
+  kbd { background: var(--surface2); border: 1px solid var(--border); border-radius: 4px; padding: 1px 6px; }
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">SKU<span>Desk</span> — Nutriversum</div>
+  <div class="header-stats">
+    <div class="stat-pill"><div class="stat-dot" style="background:var(--approved)"></div><span id="count-approved">0</span> approved</div>
+    <div class="stat-pill"><div class="stat-dot" style="background:var(--accent)"></div><span id="count-corrected">0</span> corrected</div>
+    <div class="stat-pill"><div class="stat-dot" style="background:var(--muted)"></div><span id="count-pending">0</span> pending</div>
+    <button class="export-btn" onclick="exportCSV()">⬇ Export CSV</button>
+  </div>
+</header>
+<div class="filters">
+  <button class="filter-btn active" onclick="setFilter('all', this)">All <span id="f-all"></span></button>
+  <button class="filter-btn" onclick="setFilter('pending', this)">Pending <span id="f-pending"></span></button>
+  <button class="filter-btn" onclick="setFilter('high', this)">🟢 High <span id="f-high"></span></button>
+  <button class="filter-btn" onclick="setFilter('medium', this)">🟡 Medium <span id="f-medium"></span></button>
+  <button class="filter-btn" onclick="setFilter('low', this)">🔴 Low <span id="f-low"></span></button>
+  <button class="filter-btn" onclick="setFilter('approved', this)">✅ Approved <span id="f-approved"></span></button>
+  <button class="filter-btn" onclick="setFilter('corrected', this)">✏️ Corrected <span id="f-corrected"></span></button>
+  <input class="search-box" type="text" placeholder="Search product..." oninput="setSearch(this.value)" />
+</div>
+<div class="progress-bar-wrap">
+  <div class="progress-label" id="progress-label">0 / 126 reviewed</div>
+  <div class="progress-track"><div class="progress-fill" id="progress-fill" style="width:0%"></div></div>
+</div>
+<div class="kbd-hint">
+  <kbd>A</kbd> approve &nbsp; <kbd>S</kbd> skip &nbsp; <kbd>↑↓</kbd> navigate cards &nbsp; <kbd>Enter</kbd> expand
+</div>
+<div class="main" id="card-list"></div>
+<script>
+const RAW = [{"id":0,"handle":"whey-pro-pure-1000g","title":"Whey Pro Pure - 1000g","option1":"milk-chocolate","suggested_sku":"PU-0014","suggested_ean":"5999107129538","score":65,"confidence":"medium","status":"pending","final_sku":"PU-0014","all_suggestions":[{"sku":"PU-0014","ean":"5999107129538","product_name":"WHEY PRO PURE","flavour":"milk chocolate","packaging":"1000 g","score":65},{"sku":"PU-0013","ean":"5999107128869","product_name":"WHEY PRO PURE","flavour":"vanilla","packaging":"1000 g","score":62},{"sku":"PU-0022","ean":"5999107130893","product_name":"WHEY PRO PURE","flavour":"blueberry cheesecake","packaging":"1000 g","score":60}]},{"id":1,"handle":"whey-pro-pure-1000g","title":"Whey Pro Pure - 1000g","option1":"vanilla","suggested_sku":"PU-0015","suggested_ean":"5999107128876","score":68,"confidence":"medium","status":"pending","final_sku":"PU-0015","all_suggestions":[{"sku":"PU-0015","ean":"5999107128876","product_name":"WHEY PRO PURE","flavour":"vanilla","packaging":"1000 g","score":68},{"sku":"PU-0014","ean":"5999107129538","product_name":"WHEY PRO PURE","flavour":"milk chocolate","packaging":"1000 g","score":62}]},{"id":2,"handle":"whey-pro-pure-1000g","title":"Whey Pro Pure - 1000g","option1":"blueberry-cheesecake","suggested_sku":"PU-0022","suggested_ean":"5999107130893","score":75,"confidence":"high","status":"pending","final_sku":"PU-0022","all_suggestions":[{"sku":"PU-0022","ean":"5999107130893","product_name":"WHEY PRO PURE","flavour":"blueberry cheesecake","packaging":"1000 g","score":75},{"sku":"PU-0014","ean":"5999107129538","product_name":"WHEY PRO PURE","flavour":"milk chocolate","packaging":"1000 g","score":60}]},{"id":3,"handle":"shaker-mini-300-ml","title":"Shaker Mini - 300 ml","option1":"Default Title","suggested_sku":"EQ-0009","suggested_ean":"5999107127947","score":61,"confidence":"medium","status":"pending","final_sku":"EQ-0009","all_suggestions":[{"sku":"EQ-0009","ean":"5999107127947","product_name":"SHAKER MINI","flavour":"","packaging":"300 ml","score":61}]},{"id":4,"handle":"shaker-classic-700-ml","title":"Shaker Classic - 700 ml","option1":"Default Title","suggested_sku":"EQ-0004","suggested_ean":"5999107124304","score":72,"confidence":"high","status":"pending","final_sku":"EQ-0004","all_suggestions":[{"sku":"EQ-0004","ean":"5999107124304","product_name":"SHAKER CLASSIC","flavour":"","packaging":"700 ml","score":72}]},{"id":5,"handle":"women-hair-gummies-60-gummies","title":"Women Hair Gummies (60 Gummies)","option1":"Default Title","suggested_sku":"WO-0076","suggested_ean":"5999107131357","score":55,"confidence":"medium","status":"pending","final_sku":"WO-0076","all_suggestions":[{"sku":"WO-0076","ean":"5999107131357","product_name":"HAIR GUMMIES","flavour":"strawberry","packaging":"60 gummies","score":55}]},{"id":6,"handle":"hair-nails-skin-60-caps","title":"Hair Nails Skin (60 caps)","option1":"Default Title","suggested_sku":"WO-0111","suggested_ean":"5999107133177","score":48,"confidence":"low","status":"pending","final_sku":"WO-0111","all_suggestions":[{"sku":"WO-0111","ean":"5999107133177","product_name":"HAIR NAILS SKIN","flavour":"unflavored","packaging":"60 caps","score":48}]},{"id":7,"handle":"pyruvate-collagen-100-capsules","title":"Collagen Pyruvate (100 Capsules)","option1":"Default Title","suggested_sku":"WO-0005","suggested_ean":"5999107124380","score":60,"confidence":"medium","status":"pending","final_sku":"WO-0005","all_suggestions":[{"sku":"WO-0005","ean":"5999107124380","product_name":"PYRUVATE COLLAGEN","flavour":"unflavored","packaging":"100 caps","score":60}]},{"id":8,"handle":"vita-beta-glucan-60-caps","title":"Beta Glucan (60 Caps)","option1":"Default Title","suggested_sku":"VI-0071","suggested_ean":"5999107131142","score":55,"confidence":"medium","status":"pending","final_sku":"VI-0071","all_suggestions":[{"sku":"VI-0071","ean":"5999107131142","product_name":"BETA GLUCAN","flavour":"unflavored","packaging":"60 caps","score":55}]},{"id":9,"handle":"flow-liquid-collagen-500ml","title":"Liquid Collagen (500ml)","option1":"wild-berries","suggested_sku":"FL-0036","suggested_ean":"5999107126261","score":77,"confidence":"high","status":"pending","final_sku":"FL-0036","all_suggestions":[{"sku":"FL-0036","ean":"5999107126261","product_name":"LIQUID COLLAGEN","flavour":"wild berries","packaging":"500 ml","score":77},{"sku":"FL-0040","ean":"5999107126292","product_name":"LIQUID COLLAGEN","flavour":"orange","packaging":"500 ml","score":65},{"sku":"FL-0038","ean":"5999107126278","product_name":"LIQUID COLLAGEN","flavour":"mango","packaging":"500 ml","score":64}]},{"id":10,"handle":"flow-liquid-collagen-500ml","title":"Liquid Collagen (500ml)","option1":"orange","suggested_sku":"FL-0040","suggested_ean":"5999107126292","score":65,"confidence":"medium","status":"pending","final_sku":"FL-0040","all_suggestions":[{"sku":"FL-0040","ean":"5999107126292","product_name":"LIQUID COLLAGEN","flavour":"orange","packaging":"500 ml","score":65},{"sku":"FL-0036","ean":"5999107126261","product_name":"LIQUID COLLAGEN","flavour":"wild berries","packaging":"500 ml","score":62}]},{"id":11,"handle":"flow-liquid-collagen-500ml","title":"Liquid Collagen (500ml)","option1":"mango","suggested_sku":"FL-0038","suggested_ean":"5999107126278","score":64,"confidence":"medium","status":"pending","final_sku":"FL-0038","all_suggestions":[{"sku":"FL-0038","ean":"5999107126278","product_name":"LIQUID COLLAGEN","flavour":"mango","packaging":"500 ml","score":64}]},{"id":12,"handle":"creapure-creatine","title":"Creapure® Creatine – 100% Pure Creatine Monohydrate Powder","option1":"Default Title","suggested_sku":"BA-0022","suggested_ean":"5999107131869","score":46,"confidence":"low","status":"pending","final_sku":"BA-0022","all_suggestions":[{"sku":"BA-0022","ean":"5999107131869","product_name":"CREAPURE CREATINE","flavour":"unflavored","packaging":"500 g","score":46}]},{"id":15,"handle":"vita-probio-60-caps","title":"Probio (60 caps)","option1":"Default Title","suggested_sku":"VI-0090","suggested_ean":"5999107132422","score":47,"confidence":"low","status":"pending","final_sku":"VI-0090","all_suggestions":[{"sku":"VI-0090","ean":"5999107132422","product_name":"PROBIO","flavour":"unflavored","packaging":"60 caps","score":47}]},{"id":16,"handle":"vita-magnesium-150-g","title":"Magnesium - Citrate (150 g)","option1":"lemon","suggested_sku":"VI-0052","suggested_ean":"5999107129477","score":73,"confidence":"high","status":"pending","final_sku":"VI-0052","all_suggestions":[{"sku":"VI-0052","ean":"5999107129477","product_name":"MAGNESIUM CITRATE","flavour":"lemon","packaging":"150 g","score":73}]},{"id":17,"handle":"vita-vitamin-c-msm-150-g","title":"Vitamin C+MSM (150 g)","option1":"lemon","suggested_sku":"VI-0050","suggested_ean":"5999107129460","score":59,"confidence":"medium","status":"pending","final_sku":"VI-0050","all_suggestions":[{"sku":"VI-0050","ean":"5999107129460","product_name":"VITAMIN C+MSM","flavour":"lemon","packaging":"150 g","score":59}]},{"id":18,"handle":"vita-vitamin-e-30-tablets","title":"Vitamin E (30 Tablets)","option1":"Default Title","suggested_sku":"VI-0079","suggested_ean":"5999107131616","score":43,"confidence":"low","status":"pending","final_sku":"VI-0079","all_suggestions":[{"sku":"VI-0079","ean":"5999107131616","product_name":"VITAMIN E","flavour":"unflavored","packaging":"30 tabs","score":43}]},{"id":19,"handle":"vita-vitamin-d3-30-tablets","title":"Vitamin D3 4000 IU (30 Tablets)","option1":"Default Title","suggested_sku":"VI-0043","suggested_ean":"5999107129149","score":49,"confidence":"low","status":"pending","final_sku":"VI-0043","all_suggestions":[{"sku":"VI-0043","ean":"5999107129149","product_name":"VITAMIN D3 4000 IU","flavour":"unflavored","packaging":"30 tabs","score":49}]},{"id":20,"handle":"vita-vitamin-b12-30-tablets","title":"Vitamin B12 (30 Tablets)","option1":"Default Title","suggested_sku":"VI-0042","suggested_ean":"5999107129132","score":54,"confidence":"medium","status":"pending","final_sku":"VI-0042","all_suggestions":[{"sku":"VI-0042","ean":"5999107129132","product_name":"VITAMIN B12","flavour":"unflavored","packaging":"30 tabs","score":54}]},{"id":21,"handle":"vita-vitamin-a-30-tablets","title":"Vitamin A (30 Tablets)","option1":"Default Title","suggested_sku":"VI-0041","suggested_ean":"5999107129125","score":43,"confidence":"low","status":"pending","final_sku":"VI-0041","all_suggestions":[{"sku":"VI-0041","ean":"5999107129125","product_name":"VITAMIN A","flavour":"unflavored","packaging":"30 tabs","score":43}]},{"id":22,"handle":"vita-green-coffee-chromium-30-tablets","title":"Green Coffee Chromium (30 Tablets)","option1":"Default Title","suggested_sku":"VI-0040","suggested_ean":"5999107129118","score":63,"confidence":"medium","status":"pending","final_sku":"VI-0040","all_suggestions":[{"sku":"VI-0040","ean":"5999107129118","product_name":"GREEN COFFEE CHROMIUM","flavour":"unflavored","packaging":"30 tabs","score":63}]},{"id":23,"handle":"vita-chromium-30-tablets","title":"Chromium (30 Tablets)","option1":"Default Title","suggested_sku":"VI-0039","suggested_ean":"5999107129101","score":49,"confidence":"low","status":"pending","final_sku":"VI-0039","all_suggestions":[{"sku":"VI-0039","ean":"5999107129101","product_name":"CHROMIUM","flavour":"unflavored","packaging":"30 tabs","score":49}]},{"id":24,"handle":"vita-iron-30-caps","title":"Iron (30 caps)","option1":"Default Title","suggested_sku":"VI-0038","suggested_ean":"5999107129095","score":36,"confidence":"low","status":"pending","final_sku":"VI-0038","all_suggestions":[{"sku":"VI-0038","ean":"5999107129095","product_name":"IRON","flavour":"unflavored","packaging":"30 caps","score":36}]},{"id":25,"handle":"vita-selenium-30-tablets","title":"Selenium (30 Tablets)","option1":"Default Title","suggested_sku":"VI-0036","suggested_ean":"5999107129071","score":49,"confidence":"low","status":"pending","final_sku":"VI-0036","all_suggestions":[{"sku":"VI-0036","ean":"5999107129071","product_name":"SELENIUM","flavour":"unflavored","packaging":"30 tabs","score":49}]},{"id":26,"handle":"vita-eye-complex-30-tablets","title":"Eye Complex (30 Tablets)","option1":"Default Title","suggested_sku":"VI-0034","suggested_ean":"5999107129057","score":54,"confidence":"medium","status":"pending","final_sku":"VI-0034","all_suggestions":[{"sku":"VI-0034","ean":"5999107129057","product_name":"EYE COMPLEX","flavour":"unflavored","packaging":"30 tabs","score":54}]},{"id":27,"handle":"vita-biotin-30-tablets","title":"Biotin (30 Tablets)","option1":"Default Title","suggested_sku":"VI-0033","suggested_ean":"5999107129040","score":46,"confidence":"low","status":"pending","final_sku":"VI-0033","all_suggestions":[{"sku":"VI-0033","ean":"5999107129040","product_name":"BIOTIN","flavour":"unflavored","packaging":"30 tabs","score":46}]},{"id":28,"handle":"vita-vitamin-b-complex-30-tablets","title":"Vitamin B Complex (30 Tablets)","option1":"Default Title","suggested_sku":"VI-0032","suggested_ean":"5999107129033","score":58,"confidence":"medium","status":"pending","final_sku":"VI-0032","all_suggestions":[{"sku":"VI-0032","ean":"5999107129033","product_name":"VITAMIN B COMPLEX","flavour":"unflavored","packaging":"30 tabs","score":58}]},{"id":29,"handle":"vita-fiber-caps-60-caps","title":"Fiber Caps (60 Caps)","option1":"Default Title","suggested_sku":"VI-0028","suggested_ean":"5999107128999","score":57,"confidence":"medium","status":"pending","final_sku":"VI-0028","all_suggestions":[{"sku":"VI-0028","ean":"5999107128999","product_name":"FIBER CAPS","flavour":"unflavored","packaging":"60 caps","score":57}]},{"id":30,"handle":"vita-spirulina-120-tbl","title":"Spirulina (120 tabs)","option1":"Default Title","suggested_sku":"VI-0027","suggested_ean":"5999107128982","score":55,"confidence":"medium","status":"pending","final_sku":"VI-0027","all_suggestions":[{"sku":"VI-0027","ean":"5999107128982","product_name":"SPIRULINA","flavour":"unflavored","packaging":"120 tabs","score":55}]},{"id":31,"handle":"vita-vitamin-d3-k2-120-capsules","title":"Vitamin D3+K2","option1":"120 Capsules","suggested_sku":"VI-0066","suggested_ean":"5999107130909","score":75,"confidence":"high","status":"pending","final_sku":"VI-0066","all_suggestions":[{"sku":"VI-0066","ean":"5999107130909","product_name":"VITAMIN D3+K2","flavour":"unflavored","packaging":"120 caps","score":75}]},{"id":32,"handle":"vita-vitamin-d3-k2-120-capsules","title":"Vitamin D3+K2","option1":"60 Capsules","suggested_sku":"VI-0003","suggested_ean":"5999107124069","score":74,"confidence":"high","status":"pending","final_sku":"VI-0003","all_suggestions":[{"sku":"VI-0003","ean":"5999107124069","product_name":"VITAMIN D3+K2","flavour":"unflavored","packaging":"60 caps","score":74}]},{"id":33,"handle":"vita-vitamin-c-30-tbl","title":"Vitamin C with Rosehip (30 tabs)","option1":"Default Title","suggested_sku":"VI-0002","suggested_ean":"5999107124052","score":47,"confidence":"low","status":"pending","final_sku":"VI-0002","all_suggestions":[{"sku":"VI-0002","ean":"5999107124052","product_name":"VITAMIN C WITH ROSEHIP","flavour":"unflavored","packaging":"30 tabs","score":47}]},{"id":34,"handle":"vitamin-c-gummies-60-gummies","title":"Vitamin C Gummies (60 gummies)","option1":"orange","suggested_sku":"VI-0076","suggested_ean":"5999107131357","score":78,"confidence":"high","status":"pending","final_sku":"VI-0076","all_suggestions":[{"sku":"VI-0076","ean":"5999107131357","product_name":"VITAMIN C GUMMIES","flavour":"orange","packaging":"60 gummies","score":78}]},{"id":35,"handle":"aqua-plus-200-g","title":"Aqua Plus - Fiber and Vitamin C (200 g)","option1":"Peach Ice Tea","suggested_sku":"FL-0058","suggested_ean":"5999107129996","score":69,"confidence":"medium","status":"pending","final_sku":"FL-0058","all_suggestions":[{"sku":"FL-0058","ean":"5999107129996","product_name":"AQUA PLUS","flavour":"peach ice tea","packaging":"200 g","score":69}]},{"id":36,"handle":"liquid-l-carnitine-25-ml","title":"Liquid L-Carnitine (25 ml)","option1":"cherry","suggested_sku":"FL-0128","suggested_ean":"5999107134549","score":73,"confidence":"high","status":"pending","final_sku":"FL-0128","all_suggestions":[{"sku":"FL-0128","ean":"5999107134549","product_name":"LIQUID L-CARNITINE","flavour":"cherry","packaging":"25 ml","score":73}]},{"id":37,"handle":"nutriversum-2-1-1-bcaa-350g","title":"2:1:1 BCAA (350g)","option1":"Mango Pineapple","suggested_sku":"FL-0068","suggested_ean":"5999107128395","score":59,"confidence":"medium","status":"pending","final_sku":"FL-0068","all_suggestions":[{"sku":"FL-0068","ean":"5999107128395","product_name":"2:1:1 BCAA - SUGAR FREE","flavour":"pineapple-mango","packaging":"360 g","score":59},{"sku":"FL-0069","ean":"5999107129446","product_name":"2:1:1 BCAA - SUGAR FREE","flavour":"sour cherry","packaging":"360 g","score":55}]},{"id":38,"handle":"nutriversum-2-1-1-bcaa-350g","title":"2:1:1 BCAA (350g)","option1":"Strawberry","suggested_sku":"FL-0070","suggested_ean":"5999107129453","score":68,"confidence":"medium","status":"pending","final_sku":"FL-0070","all_suggestions":[{"sku":"FL-0070","ean":"5999107129453","product_name":"2:1:1 BCAA - SUGAR FREE","flavour":"strawberry","packaging":"360 g","score":68}]},{"id":39,"handle":"nutriversum-2-1-1-bcaa-350g","title":"2:1:1 BCAA (350g)","option1":"Blackcurrant","suggested_sku":"FL-0065","suggested_ean":"5999107128364","score":69,"confidence":"medium","status":"pending","final_sku":"FL-0065","all_suggestions":[{"sku":"FL-0065","ean":"5999107128364","product_name":"2:1:1 BCAA - SUGAR FREE","flavour":"blackcurrant","packaging":"360 g","score":69}]},{"id":40,"handle":"nutriversum-glycine-200-g","title":"Glycine Basic (200 G)","option1":"Default Title","suggested_sku":"BA-0019","suggested_ean":"5999107129163","score":51,"confidence":"medium","status":"pending","final_sku":"BA-0019","all_suggestions":[{"sku":"BA-0019","ean":"5999107129163","product_name":"GLYCINE","flavour":"unflavored","packaging":"200 g","score":51}]},{"id":41,"handle":"collagen-heaven-300g","title":"Collagen Heaven (300g)","option1":"rose-lemonade","suggested_sku":"WO-0110","suggested_ean":"5999107133108","score":79,"confidence":"high","status":"pending","final_sku":"WO-0110","all_suggestions":[{"sku":"WO-0110","ean":"5999107133108","product_name":"COLLAGEN HEAVEN","flavour":"rose lemonade","packaging":"300 g","score":79}]},{"id":42,"handle":"collagen-heaven-300g","title":"Collagen Heaven (300g)","option1":"mango","suggested_sku":"WO-0100","suggested_ean":"5999107132651","score":74,"confidence":"high","status":"pending","final_sku":"WO-0100","all_suggestions":[{"sku":"WO-0100","ean":"5999107132651","product_name":"COLLAGEN HEAVEN","flavour":"mango","packaging":"300 g","score":74}]},{"id":43,"handle":"collagen-heaven-300g","title":"Collagen Heaven (300g)","option1":"rhubarb-strawberry","suggested_sku":"WO-0105","suggested_ean":"5999107132897","score":81,"confidence":"high","status":"pending","final_sku":"WO-0105","all_suggestions":[{"sku":"WO-0105","ean":"5999107132897","product_name":"COLLAGEN HEAVEN","flavour":"rhubarb strawberry","packaging":"300 g","score":81}]},{"id":44,"handle":"collagen-heaven-300g","title":"Collagen Heaven (300g)","option1":"hibiscus-peach","suggested_sku":"WO-0125","suggested_ean":"5999107134204","score":63,"confidence":"medium","status":"pending","final_sku":"WO-0125","all_suggestions":[{"sku":"WO-0125","ean":"5999107134204","product_name":"COLLAGEN HEAVEN","flavour":"hibiscus peach","packaging":"300 g","score":63}]},{"id":45,"handle":"collagen-heaven-300g","title":"Collagen Heaven (300g)","option1":"raspberry","suggested_sku":"WO-0109","suggested_ean":"5999107133092","score":79,"confidence":"high","status":"pending","final_sku":"WO-0109","all_suggestions":[{"sku":"WO-0109","ean":"5999107133092","product_name":"COLLAGEN HEAVEN","flavour":"raspberry","packaging":"300 g","score":79}]},{"id":46,"handle":"collagen-hyaluron-cream-200ml","title":"Collagen+Hyaluron Cream (200ml)","option1":"Default Title","suggested_sku":"WO-0019","suggested_ean":"5999107125356","score":67,"confidence":"medium","status":"pending","final_sku":"WO-0019","all_suggestions":[{"sku":"WO-0019","ean":"5999107125356","product_name":"COLLAGEN HYALURON CREAM","flavour":"unflavored","packaging":"200 ml","score":67}]},{"id":47,"handle":"inositol-folic-acid-90-capsules","title":"Inositol+Folic Acid (90 Capsules)","option1":"Default Title","suggested_sku":"WO-0015","suggested_ean":"5999107125318","score":56,"confidence":"medium","status":"pending","final_sku":"WO-0015","all_suggestions":[{"sku":"WO-0015","ean":"5999107125318","product_name":"INOSITOL+FOLIC ACID","flavour":"unflavored","packaging":"90 caps","score":56}]},{"id":48,"handle":"vegan-collagen-support-100-capsules","title":"Vegan Collagen Support (100 Capsules)","option1":"Default Title","suggested_sku":"WO-0007","suggested_ean":"5999107124403","score":63,"confidence":"medium","status":"pending","final_sku":"WO-0007","all_suggestions":[{"sku":"WO-0007","ean":"5999107124403","product_name":"VEGAN COLLAGEN SUPPORT","flavour":"unflavored","packaging":"100 caps","score":63}]},{"id":49,"handle":"pyruvate-plus-women-60-capsules","title":"Pyruvate Plus with L-carnitine & Green coffee - WOMEN (60 Capsules)","option1":"Default Title","suggested_sku":"WO-0005","suggested_ean":"5999107124380","score":43,"confidence":"low","status":"pending","final_sku":"WO-0005","all_suggestions":[{"sku":"WO-0005","ean":"5999107124380","product_name":"PYRUVATE COLLAGEN","flavour":"unflavored","packaging":"100 caps","score":43}]},{"id":50,"handle":"l-arginine-caps","title":"L-arginine 800mg (60 Caps)","option1":"Default Title","suggested_sku":"BA-0014","suggested_ean":"5999107124120","score":51,"confidence":"medium","status":"pending","final_sku":"BA-0014","all_suggestions":[{"sku":"BA-0014","ean":"5999107124120","product_name":"L-ARGININE CAPS","flavour":"unflavored","packaging":"60 caps","score":51}]},{"id":51,"handle":"nutriversum-isotonic-drink-35-g-1-serving","title":"Isotonic Drink (35 g) 1 Serving","option1":"Peach Ice Tea","suggested_sku":"FL-0113","suggested_ean":"5999107133832","score":87,"confidence":"high","status":"pending","final_sku":"FL-0113","all_suggestions":[{"sku":"FL-0113","ean":"5999107133832","product_name":"ISOTONIC DRINK","flavour":"peach ice tea","packaging":"35 g","score":87}]},{"id":52,"handle":"nutriversum-isotonic-drink-700-g","title":"Isotonic Drink (700 g)","option1":"Peach Ice Tea","suggested_sku":"FL-0063","suggested_ean":"5999107128333","score":80,"confidence":"high","status":"pending","final_sku":"FL-0063","all_suggestions":[{"sku":"FL-0063","ean":"5999107128333","product_name":"ISOTONIC DRINK","flavour":"peach ice tea","packaging":"700 g","score":80}]},{"id":53,"handle":"nutriversum-pwo-electrolytes-22g-1-serving","title":"PWO+Electrolytes (22g) 1 serving","option1":"blackcurrant","suggested_sku":"FL-0108","suggested_ean":"5999107133801","score":87,"confidence":"high","status":"pending","final_sku":"FL-0108","all_suggestions":[{"sku":"FL-0108","ean":"5999107133801","product_name":"PWO+ELECTROLYTES","flavour":"blackcurrant","packaging":"22 g","score":87}]},{"id":54,"handle":"nutriversum-pwo-electrolytes-22g-1-serving","title":"PWO+Electrolytes (22g) 1 serving","option1":"mango-maracuja","suggested_sku":"FL-0107","suggested_ean":"5999107133795","score":88,"confidence":"high","status":"pending","final_sku":"FL-0107","all_suggestions":[{"sku":"FL-0107","ean":"5999107133795","product_name":"PWO+ELECTROLYTES","flavour":"mango maracuja","packaging":"22 g","score":88}]},{"id":55,"handle":"nutriversum-pwo-electrolytes-440g","title":"PWO+Electrolytes (440g)","option1":"blackcurrant","suggested_sku":"FL-0106","suggested_ean":"5999107133788","score":81,"confidence":"high","status":"pending","final_sku":"FL-0106","all_suggestions":[{"sku":"FL-0106","ean":"5999107133788","product_name":"PWO+ELECTROLYTES","flavour":"blackcurrant","packaging":"440 g","score":81}]},{"id":56,"handle":"nutriversum-pwo-electrolytes-440g","title":"PWO+Electrolytes (440g)","option1":"mango-maracuja","suggested_sku":"FL-0105","suggested_ean":"5999107133771","score":82,"confidence":"high","status":"pending","final_sku":"FL-0105","all_suggestions":[{"sku":"FL-0105","ean":"5999107133771","product_name":"PWO+ELECTROLYTES","flavour":"mango maracuja","packaging":"440 g","score":82}]},{"id":57,"handle":"nutriversum-collagen-peptides-unflavoured-200-g","title":"Collagen Peptides (200g)","option1":"Default Title","suggested_sku":"BA-0015","suggested_ean":"5999107127961","score":61,"confidence":"medium","status":"pending","final_sku":"BA-0015","all_suggestions":[{"sku":"BA-0015","ean":"5999107127961","product_name":"COLLAGEN PEPTIDES","flavour":"unflavored","packaging":"200 g","score":61}]},{"id":58,"handle":"nutriversum-beta-alanine-unflavoured-200g","title":"BETA-ALANINE (200g)","option1":"Default Title","suggested_sku":"BA-0007","suggested_ean":"5999107124236","score":55,"confidence":"medium","status":"pending","final_sku":"BA-0007","all_suggestions":[{"sku":"BA-0007","ean":"5999107124236","product_name":"BETA-ALANINE","flavour":"unflavored","packaging":"200 g","score":55}]},{"id":59,"handle":"nutriversum-l-citrullin-unflavoured200g","title":"L-Citrullin (200g)","option1":"Default Title","suggested_sku":"BA-0006","suggested_ean":"5999107124229","score":53,"confidence":"medium","status":"pending","final_sku":"BA-0006","all_suggestions":[{"sku":"BA-0006","ean":"5999107124229","product_name":"L-CITRULLIN","flavour":"unflavored","packaging":"200 g","score":53}]},{"id":60,"handle":"nutriversum-vitamin-d3-60-chewables","title":"VITAMIN D3 2000 IU (60 chewables)","option1":"raspberry","suggested_sku":"VI-0030","suggested_ean":"5999107129019","score":67,"confidence":"medium","status":"pending","final_sku":"VI-0030","all_suggestions":[{"sku":"VI-0030","ean":"5999107129019","product_name":"VITAMIN D3 2000 IU CHEWABLE","flavour":"raspberry","packaging":"60 tabs","score":67}]},{"id":61,"handle":"nutriversum-berberine-caps-60-caps","title":"BERBERINE (60 caps)","option1":"Default Title","suggested_sku":"VI-0073","suggested_ean":"5999107131159","score":52,"confidence":"medium","status":"pending","final_sku":"VI-0073","all_suggestions":[{"sku":"VI-0073","ean":"5999107131159","product_name":"BERBERINE","flavour":"unflavored","packaging":"60 caps","score":52}]},{"id":62,"handle":"nutriversum-liposomal-iron-30-caps","title":"Liposomal Iron (30 caps)","option1":"Default Title","suggested_sku":"VI-0072","suggested_ean":"5999107131142","score":54,"confidence":"medium","status":"pending","final_sku":"VI-0072","all_suggestions":[{"sku":"VI-0072","ean":"5999107131142","product_name":"LIPOSOMAL IRON","flavour":"unflavored","packaging":"30 caps","score":54}]},{"id":63,"handle":"nutriversum-valerian-60-caps","title":"Valerian+ (60 caps)","option1":"Default Title","suggested_sku":"VI-0070","suggested_ean":"5999107131128","score":56,"confidence":"medium","status":"pending","final_sku":"VI-0070","all_suggestions":[{"sku":"VI-0070","ean":"5999107131128","product_name":"VALERIAN+","flavour":"unflavored","packaging":"60 caps","score":56}]},{"id":64,"handle":"nutriversum-magnesium-bisglycinate-60-caps","title":"Magnesium Bisglycinate (60 caps)","option1":"Default Title","suggested_sku":"VI-0069","suggested_ean":"5999107131111","score":69,"confidence":"medium","status":"pending","final_sku":"VI-0069","all_suggestions":[{"sku":"VI-0069","ean":"5999107131111","product_name":"MAGNESIUM BISGLYCINATE","flavour":"unflavored","packaging":"60 caps","score":69}]},{"id":65,"handle":"nutriversum-curcuma-ginger-60-caps","title":"Curcuma Ginger (60 caps)","option1":"Default Title","suggested_sku":"VI-0060","suggested_ean":"5999107130046","score":62,"confidence":"medium","status":"pending","final_sku":"VI-0060","all_suggestions":[{"sku":"VI-0060","ean":"5999107130046","product_name":"CURCUMA GINGER","flavour":"unflavored","packaging":"60 caps","score":62}]},{"id":66,"handle":"nutriversum-ginkgo-ginseng-30-caps","title":"Siberian Ginseng & Gingko Bilboa (30 caps)","option1":"Default Title","suggested_sku":"VI-0020","suggested_ean":"5999107125714","score":40,"confidence":"low","status":"pending","final_sku":"VI-0020","all_suggestions":[{"sku":"VI-0020","ean":"5999107125714","product_name":"GINKGO GINSENG","flavour":"unflavored","packaging":"30 caps","score":40}]},{"id":67,"handle":"nutriversum-multivitamin-caps-pro-60-caps","title":"Multivitamin Caps Pro (60 caps)","option1":"Default Title","suggested_sku":"VI-0013","suggested_ean":"5999107125233","score":68,"confidence":"medium","status":"pending","final_sku":"VI-0013","all_suggestions":[{"sku":"VI-0013","ean":"5999107125233","product_name":"MULTIVITAMIN CAPS PRO","flavour":"unflavored","packaging":"60 caps","score":68}]},{"id":68,"handle":"nutriversum-multimineral-caps-pro-60-caps","title":"Multiminerals Caps Pro  (60 caps)","option1":"Default Title","suggested_sku":"VI-0014","suggested_ean":"5999107125240","score":69,"confidence":"medium","status":"pending","final_sku":"VI-0014","all_suggestions":[{"sku":"VI-0014","ean":"5999107125240","product_name":"MULTIMINERAL CAPS PRO","flavour":"unflavored","packaging":"60 caps","score":69}]},{"id":69,"handle":"nutriversum-gainer-pro-v2-5000-g","title":"Gainer Pro V2 5000 g","option1":"vanilla","suggested_sku":"PU-0075","suggested_ean":"5999107131548","score":72,"confidence":"high","status":"pending","final_sku":"PU-0075","all_suggestions":[{"sku":"PU-0075","ean":"5999107131548","product_name":"GAINER PRO V2","flavour":"vanilla","packaging":"5000 g","score":72}]},{"id":70,"handle":"nutriversum-gainer-pro-v2-5000-g","title":"Gainer Pro V2 5000 g","option1":"chocolate","suggested_sku":"PU-0074","suggested_ean":"5999107131531","score":70,"confidence":"high","status":"pending","final_sku":"PU-0074","all_suggestions":[{"sku":"PU-0074","ean":"5999107131531","product_name":"GAINER PRO V2","flavour":"chocolate","packaging":"5000 g","score":70}]},{"id":71,"handle":"nutriversum-pure-vegan-pro-500-g","title":"Vegan Pro PURE - 500 g","option1":"vanilla","suggested_sku":"PU-0114","suggested_ean":"5999107133900","score":71,"confidence":"high","status":"pending","final_sku":"PU-0114","all_suggestions":[{"sku":"PU-0114","ean":"5999107133900","product_name":"VEGAN PRO PURE","flavour":"vanilla","packaging":"500 g","score":71}]},{"id":72,"handle":"nutriversum-pure-vegan-pro-500-g","title":"Vegan Pro PURE - 500 g","option1":"chocolate","suggested_sku":"PU-0116","suggested_ean":"5999107133924","score":72,"confidence":"high","status":"pending","final_sku":"PU-0116","all_suggestions":[{"sku":"PU-0116","ean":"5999107133924","product_name":"VEGAN PRO PURE","flavour":"chocolate","packaging":"500 g","score":72}]},{"id":73,"handle":"nutriversum-pure-vegan-pro-500-g","title":"Vegan Pro PURE - 500 g","option1":"peach","suggested_sku":"PU-0120","suggested_ean":"5999107133962","score":65,"confidence":"medium","status":"pending","final_sku":"PU-0120","all_suggestions":[{"sku":"PU-0120","ean":"5999107133962","product_name":"VEGAN PRO PURE","flavour":"peach","packaging":"500 g","score":65}]},{"id":74,"handle":"nutriversum-pure-vegan-pro-500-g","title":"Vegan Pro PURE - 500 g","option1":"unflavored","suggested_sku":"PU-0121","suggested_ean":"5999107133979","score":72,"confidence":"high","status":"pending","final_sku":"PU-0121","all_suggestions":[{"sku":"PU-0121","ean":"5999107133979","product_name":"VEGAN PRO PURE","flavour":"unflavored","packaging":"500 g","score":72}]},{"id":75,"handle":"nutriversum-casein-pro-500-g-chocolate-pure","title":"Casein Pro PURE (500 g)","option1":"chocolate","suggested_sku":"PU-0043","suggested_ean":"5999107127084","score":68,"confidence":"medium","status":"pending","final_sku":"PU-0043","all_suggestions":[{"sku":"PU-0043","ean":"5999107127084","product_name":"CASEIN PRO PURE","flavour":"chocolate","packaging":"500 g","score":68}]},{"id":76,"handle":"nutriversum-casein-pro-500-g-chocolate-pure","title":"Casein Pro PURE (500 g)","option1":"white-chocolate-strawberry","suggested_sku":"PU-0042","suggested_ean":"5999107127077","score":55,"confidence":"medium","status":"pending","final_sku":"PU-0042","all_suggestions":[{"sku":"PU-0042","ean":"5999107127077","product_name":"CASEIN PRO PURE","flavour":"white chocolate strawberry","packaging":"500 g","score":55}]},{"id":77,"handle":"nutriversum-pure-iso-pro-25-g-milk-chocolate","title":"Iso Pro Protein 25 g (1 Serving)","option1":"Default Title","suggested_sku":"PU-0035","suggested_ean":"5999107126681","score":56,"confidence":"medium","status":"pending","final_sku":"PU-0035","all_suggestions":[{"sku":"PU-0035","ean":"5999107126681","product_name":"ISO PRO","flavour":"milk chocolate","packaging":"25 g","score":56}]},{"id":78,"handle":"nutriversum-flow-bcaa-gluta-sugar-free-blackcurrant-500-g","title":"BCAA+Gluta SUGAR FREE (500 g)","option1":"Blackcurrant","suggested_sku":"FL-0079","suggested_ean":"5999107131739","score":75,"confidence":"high","status":"pending","final_sku":"FL-0079","all_suggestions":[{"sku":"FL-0079","ean":"5999107131739","product_name":"BCAA+GLUTA SUGAR FREE","flavour":"blackcurrant","packaging":"500 g","score":75}]},{"id":82,"handle":"nutriversum-shaker-unisex-large-500-ml","title":"Shaker - 500 ml","option1":"Black","suggested_sku":"EQ-0007","suggested_ean":"5999107131920","score":74,"confidence":"high","status":"pending","final_sku":"EQ-0007","all_suggestions":[{"sku":"EQ-0007","ean":"5999107131920","product_name":"SHAKER UNISEX","flavour":"black","packaging":"500 ml","score":74}]},{"id":83,"handle":"nutriversum-shaker-unisex-large-500-ml","title":"Shaker - 500 ml","option1":"White","suggested_sku":"EQ-0008","suggested_ean":"5999107131937","score":74,"confidence":"high","status":"pending","final_sku":"EQ-0008","all_suggestions":[{"sku":"EQ-0008","ean":"5999107131937","product_name":"SHAKER UNISEX","flavour":"white","packaging":"500 ml","score":74}]},{"id":86,"handle":"l-leucine-200-g","title":"L-leucine - 200 g","option1":"Default Title","suggested_sku":"BA-0005","suggested_ean":"5999107124212","score":56,"confidence":"medium","status":"pending","final_sku":"BA-0005","all_suggestions":[{"sku":"BA-0005","ean":"5999107124212","product_name":"L-LEUCINE","flavour":"unflavored","packaging":"200 g","score":56}]},{"id":87,"handle":"l-arginine-200-g","title":"L-arginine - 200 g","option1":"Default Title","suggested_sku":"BA-0004","suggested_ean":"5999107124304","score":58,"confidence":"medium","status":"pending","final_sku":"BA-0004","all_suggestions":[{"sku":"BA-0004","ean":"5999107124304","product_name":"L-ARGININE","flavour":"unflavored","packaging":"200 g","score":58}]},{"id":88,"handle":"women-l-carnitine-tabs-60-tablets","title":"Women - L-Carnitine Tabs (60 Tablets)","option1":"Default Title","suggested_sku":"BA-0012","suggested_ean":"5999107124106","score":54,"confidence":"medium","status":"pending","final_sku":"BA-0012","all_suggestions":[{"sku":"BA-0012","ean":"5999107124106","product_name":"L-CARNITINE TABS","flavour":"unflavored","packaging":"60 tbl","score":54}]},{"id":89,"handle":"vegan-protein-bar-48g","title":"Vegan Protein Bar (48g)","option1":"Chocolate Coconut","suggested_sku":"PU-0086","suggested_ean":"5999107132002","score":60,"confidence":"medium","status":"pending","final_sku":"PU-0086","all_suggestions":[{"sku":"PU-0086","ean":"5999107132002","product_name":"VEGAN PROTEIN BAR","flavour":"chocolate coconut","packaging":"48 g","score":60}]},{"id":90,"handle":"vegan-protein-bar-48g","title":"Vegan Protein Bar (48g)","option1":"Pistachio","suggested_sku":"PU-0119","suggested_ean":"5999107133955","score":63,"confidence":"medium","status":"pending","final_sku":"PU-0119","all_suggestions":[{"sku":"PU-0119","ean":"5999107133955","product_name":"VEGAN PROTEIN BAR","flavour":"pistachio","packaging":"48 g","score":63}]},{"id":91,"handle":"women-collagen-bar","title":"Sugar free Collagen Bar (Rum Chocolate flavour, 60g)","option1":"Default Title","suggested_sku":"WO-0103","suggested_ean":"5999107132828","score":47,"confidence":"low","status":"pending","final_sku":"WO-0103","all_suggestions":[{"sku":"WO-0103","ean":"5999107132828","product_name":"COLLAGEN BAR","flavour":"rum chocolate","packaging":"60 g","score":47}]},{"id":92,"handle":"women-cellulite-cream","title":"Cellulite Cream (200 ml)","option1":"Default Title","suggested_sku":"WO-0075","suggested_ean":"5999107131579","score":62,"confidence":"medium","status":"pending","final_sku":"WO-0075","all_suggestions":[{"sku":"WO-0075","ean":"5999107131579","product_name":"CELLULITE CREAM","flavour":"unflavored","packaging":"200 ml","score":62}]},{"id":93,"handle":"women-anti-stretch-mark-cream-unflavoured-200ml","title":"Anti Stretch Mark Cream (200ml)","option1":"Default Title","suggested_sku":"WO-0072","suggested_ean":"5999107131548","score":67,"confidence":"medium","status":"pending","final_sku":"WO-0072","all_suggestions":[{"sku":"WO-0072","ean":"5999107131548","product_name":"ANTI STRETCH MARK CREAM","flavour":"unflavored","packaging":"200 ml","score":67}]},{"id":94,"handle":"women-collagen-gummies","title":"Collagen Gummies (Strawberry flavoured, 60 gummies)","option1":"Default Title","suggested_sku":"WO-0017","suggested_ean":"5999107125332","score":67,"confidence":"medium","status":"pending","final_sku":"WO-0017","all_suggestions":[{"sku":"WO-0017","ean":"5999107125332","product_name":"COLLAGEN GUMMIES","flavour":"strawberry","packaging":"60 gummies","score":67}]},{"id":95,"handle":"vita-ksm-66-ashwaganda-gummies","title":"VITA - KSM-66, Ashwagandha Gummies (Blackberry flavoured, 60 gummies)","option1":"Default Title","suggested_sku":"VI-0089","suggested_ean":"5999107132408","score":73,"confidence":"high","status":"pending","final_sku":"VI-0089","all_suggestions":[{"sku":"VI-0089","ean":"5999107132408","product_name":"KSM-66 ASHWAGANDHA GUMMIES","flavour":"blackberry","packaging":"60 gummies","score":73}]},{"id":96,"handle":"kid-vita-gummies-60-gummies","title":"Kid Vita Gummies (60 Gummies, Strawberry Pouch)","option1":"Default Title","suggested_sku":"VI-0061","suggested_ean":"5999107130053","score":59,"confidence":"medium","status":"pending","final_sku":"VI-0061","all_suggestions":[{"sku":"VI-0061","ean":"5999107130053","product_name":"KID VITA GUMMIES","flavour":"strawberry","packaging":"60 gummies","score":59}]},{"id":97,"handle":"msm-c-hyaluron-collagen","title":"MSM+C Hyaluron Collagen (120 Capsules)","option1":"Default Title","suggested_sku":"WO-0012","suggested_ean":"5999107125295","score":67,"confidence":"medium","status":"pending","final_sku":"WO-0012","all_suggestions":[{"sku":"WO-0012","ean":"5999107125295","product_name":"MSM+C HYALURON COLLAGEN","flavour":"unflavored","packaging":"120 caps","score":67}]},{"id":98,"handle":"liquid-msm-c-hyaluron-collagen","title":"Liquid MSM+C Hyaluron Collagen (500ml)","option1":"wild-berries","suggested_sku":"WO-0056","suggested_ean":"5999107129910","score":83,"confidence":"high","status":"pending","final_sku":"WO-0056","all_suggestions":[{"sku":"WO-0056","ean":"5999107129910","product_name":"LIQUID MSM+C HYALURON COLLAGEN","flavour":"wild berries","packaging":"500 ml","score":83}]},{"id":99,"handle":"liquid-msm-c-hyaluron-collagen","title":"Liquid MSM+C Hyaluron Collagen (500ml)","option1":"mango","suggested_sku":"WO-0059","suggested_ean":"5999107129941","score":83,"confidence":"high","status":"pending","final_sku":"WO-0059","all_suggestions":[{"sku":"WO-0059","ean":"5999107129941","product_name":"LIQUID MSM+C HYALURON COLLAGEN","flavour":"mango","packaging":"500 ml","score":83}]},{"id":100,"handle":"liquid-msm-c-hyaluron-collagen","title":"Liquid MSM+C Hyaluron Collagen (500ml)","option1":"orange","suggested_sku":"WO-0057","suggested_ean":"5999107129927","score":83,"confidence":"high","status":"pending","final_sku":"WO-0057","all_suggestions":[{"sku":"WO-0057","ean":"5999107129927","product_name":"LIQUID MSM+C HYALURON COLLAGEN","flavour":"orange","packaging":"500 ml","score":83}]},{"id":103,"handle":"iso-pro-protein-1000-g-unflavored","title":"Iso Pro Protein - 1000g","option1":"milk-chocolate","suggested_sku":"PU-0034","suggested_ean":"5999107126674","score":68,"confidence":"medium","status":"pending","final_sku":"PU-0034","all_suggestions":[{"sku":"PU-0034","ean":"5999107126674","product_name":"ISO PRO","flavour":"milk chocolate","packaging":"1000 g","score":68}]},{"id":104,"handle":"iso-pro-protein-1000-g-unflavored","title":"Iso Pro Protein - 1000g","option1":"banana-split","suggested_sku":"PU-0032","suggested_ean":"5999107126650","score":60,"confidence":"medium","status":"pending","final_sku":"PU-0032","all_suggestions":[{"sku":"PU-0032","ean":"5999107126650","product_name":"ISO PRO","flavour":"banana split","packaging":"1000 g","score":60}]},{"id":105,"handle":"iso-pro-protein-1000-g-unflavored","title":"Iso Pro Protein - 1000g","option1":"white-chocolate-strawberry","suggested_sku":"PU-0094","suggested_ean":"5999107132521","score":57,"confidence":"medium","status":"pending","final_sku":"PU-0094","all_suggestions":[{"sku":"PU-0094","ean":"5999107132521","product_name":"ISO PRO","flavour":"white chocolate strawberry","packaging":"1000 g","score":57}]},{"id":106,"handle":"iso-pro-protein-1000-g-unflavored","title":"Iso Pro Protein - 1000g","option1":"cookies-cream","suggested_sku":"PU-0072","suggested_ean":"5999107131418","score":62,"confidence":"medium","status":"pending","final_sku":"PU-0072","all_suggestions":[{"sku":"PU-0072","ean":"5999107131418","product_name":"ISO PRO","flavour":"cookies cream","packaging":"1000 g","score":62}]},{"id":107,"handle":"iso-pro-protein-1000-g-unflavored","title":"Iso Pro Protein - 1000g","option1":"vanilla","suggested_sku":"PU-0035","suggested_ean":"5999107126681","score":63,"confidence":"medium","status":"pending","final_sku":"PU-0035","all_suggestions":[{"sku":"PU-0035","ean":"5999107126681","product_name":"ISO PRO","flavour":"vanilla","packaging":"1000 g","score":63}]},{"id":109,"handle":"ca-zn-mg-30-tablets","title":"CA-ZN-MG (60 Tablets)","option1":"Default Title","suggested_sku":"VI-0063","suggested_ean":"5999107130107","score":49,"confidence":"low","status":"pending","final_sku":"VI-0063","all_suggestions":[{"sku":"VI-0063","ean":"5999107130107","product_name":"CA-ZN-MG","flavour":"unflavored","packaging":"60 tabs","score":49}]},{"id":111,"handle":"omega-3-60-softgels","title":"Omega 3 Softgels","option1":"60 softgels","suggested_sku":"VI-0004","suggested_ean":"5999107124076","score":69,"confidence":"medium","status":"pending","final_sku":"VI-0004","all_suggestions":[{"sku":"VI-0004","ean":"5999107124076","product_name":"OMEGA 3","flavour":"unflavored","packaging":"60 softgels","score":69}]},{"id":112,"handle":"omega-3-60-softgels","title":"Omega 3 Softgels","option1":"120 softgels","suggested_sku":"VI-0065","suggested_ean":"5999107130916","score":68,"confidence":"medium","status":"pending","final_sku":"VI-0065","all_suggestions":[{"sku":"VI-0065","ean":"5999107130916","product_name":"OMEGA 3","flavour":"unflavored","packaging":"120 softgels","score":68}]},{"id":116,"handle":"100-l-glutamine-500-g-unflavored","title":"100% L-Glutamine (500 g, Unflavored)","option1":"Default Title","suggested_sku":"BA-0002","suggested_ean":"5999107124168","score":62,"confidence":"medium","status":"pending","final_sku":"BA-0002","all_suggestions":[{"sku":"BA-0002","ean":"5999107124168","product_name":"L-GLUTAMINE","flavour":"unflavored","packaging":"500 g","score":62}]},{"id":118,"handle":"l-carnitine-tabs-60-tablets","title":"L-Carnitine Tabs (60 Tablets)","option1":"Default Title","suggested_sku":"BA-0012","suggested_ean":"5999107124106","score":60,"confidence":"medium","status":"pending","final_sku":"BA-0012","all_suggestions":[{"sku":"BA-0012","ean":"5999107124106","product_name":"L-CARNITINE TABS","flavour":"unflavored","packaging":"60 tbl","score":60}]},{"id":119,"handle":"msm-powder-150-g","title":"MSM Powder (150 g)","option1":"Default Title","suggested_sku":"BA-0009","suggested_ean":"5999107124328","score":54,"confidence":"medium","status":"pending","final_sku":"BA-0009","all_suggestions":[{"sku":"BA-0009","ean":"5999107124328","product_name":"MSM POWDER","flavour":"unflavored","packaging":"150 g","score":54}]},{"id":121,"handle":"l-tyrosine-90-capsules","title":"L-Tyrosine (90 Capsules)","option1":"Default Title","suggested_sku":"BA-0010","suggested_ean":"5999107124090","score":50,"confidence":"medium","status":"pending","final_sku":"BA-0010","all_suggestions":[{"sku":"BA-0010","ean":"5999107124090","product_name":"L-TYROSINE CAPS","flavour":"unflavored","packaging":"90 caps","score":50}]},{"id":123,"handle":"taurine-caps-basic-60-capsules-unflavored","title":"Taurine Caps - BASIC (60 Capsules, Unflavored)","option1":"Default Title","suggested_sku":"BA-0013","suggested_ean":"5999107124137","score":55,"confidence":"medium","status":"pending","final_sku":"BA-0013","all_suggestions":[{"sku":"BA-0013","ean":"5999107124137","product_name":"TAURINE CAPS","flavour":"unflavored","packaging":"60 caps","score":55}]},{"id":125,"handle":"creatine-monohydrate-micronized-500-g-unflavored","title":"Creatine Monohydrate (500 g, Unflavored)","option1":"Default Title","suggested_sku":"BA-0017","suggested_ean":"5999107128029","score":53,"confidence":"medium","status":"pending","final_sku":"BA-0017","all_suggestions":[{"sku":"BA-0017","ean":"5999107128029","product_name":"CREATINE","flavour":"unflavored","packaging":"500 g","score":53}]}];
+
+let items = RAW.map(d => ({...d}));
+let currentFilter = 'all';
+let searchQuery = '';
+let expandedId = null;
+
+function getFiltered() {
+  return items.filter(item => {
+    const matchFilter = currentFilter === 'all' ? true :
+      currentFilter === 'pending' ? item.status === 'pending' :
+      currentFilter === 'approved' ? item.status === 'approved' :
+      currentFilter === 'corrected' ? item.status === 'corrected' :
+      item.confidence === currentFilter;
+    const matchSearch = !searchQuery || item.title.toLowerCase().includes(searchQuery.toLowerCase()) || item.option1.toLowerCase().includes(searchQuery.toLowerCase()) || (item.final_sku||'').toLowerCase().includes(searchQuery.toLowerCase());
+    return matchFilter && matchSearch;
+  });
+}
+
+function updateStats() {
+  const approved = items.filter(i => i.status === 'approved').length;
+  const corrected = items.filter(i => i.status === 'corrected').length;
+  const pending = items.filter(i => i.status === 'pending').length;
+  const reviewed = approved + corrected;
+  document.getElementById('count-approved').textContent = approved;
+  document.getElementById('count-corrected').textContent = corrected;
+  document.getElementById('count-pending').textContent = pending;
+  document.getElementById('progress-label').textContent = `${reviewed} / ${items.length} reviewed`;
+  document.getElementById('progress-fill').style.width = `${(reviewed/items.length)*100}%`;
+  document.getElementById('f-all').textContent = `(${items.length})`;
+  document.getElementById('f-pending').textContent = `(${pending})`;
+  document.getElementById('f-high').textContent = `(${items.filter(i=>i.confidence==='high'&&i.status==='pending').length})`;
+  document.getElementById('f-medium').textContent = `(${items.filter(i=>i.confidence==='medium'&&i.status==='pending').length})`;
+  document.getElementById('f-low').textContent = `(${items.filter(i=>i.confidence==='low'&&i.status==='pending').length})`;
+  document.getElementById('f-approved').textContent = `(${approved})`;
+  document.getElementById('f-corrected').textContent = `(${corrected})`;
+}
+
+function render() {
+  const list = document.getElementById('card-list');
+  const filtered = getFiltered();
+  if (!filtered.length) { list.innerHTML = '<div class="empty-state">No items match this filter.</div>'; return; }
+  list.innerHTML = filtered.map((item, idx) => {
+    const confClass = item.status === 'approved' ? 'conf-approved' : item.status === 'corrected' ? 'conf-corrected' : `conf-${item.confidence}`;
+    const confLabel = item.status === 'approved' ? '✅ Approved' : item.status === 'corrected' ? '✏️ Corrected' : item.confidence.charAt(0).toUpperCase()+item.confidence.slice(1);
+    const cardClass = item.status === 'approved' ? 'approved' : item.status === 'corrected' ? 'corrected' : item.status === 'skipped' ? 'skipped' : '';
+    const scoreClass = item.confidence === 'high' ? 'score-high' : item.confidence === 'medium' ? 'score-medium' : 'score-low';
+    const isExpanded = expandedId === item.id;
+    const variant = item.option1 && item.option1 !== 'Default Title' && item.option1 !== 'nan' ? item.option1 : '';
+    const suggestionsHtml = item.all_suggestions.map((s, si) => `
+      <div class="suggestion-row ${item.final_sku === s.sku ? 'selected' : ''}" onclick="selectSuggestion(${item.id}, '${s.sku}', '${s.ean}')">
+        <div>
+          <div class="sug-name">${s.product_name}</div>
+          <div class="sug-meta">${s.flavour !== 'nan' && s.flavour ? s.flavour + ' · ' : ''}${s.packaging}</div>
+        </div>
+        <div class="sug-sku">${s.sku}</div>
+        <div class="sug-score">${s.score}%</div>
+      </div>`).join('');
+    return `<div class="card ${cardClass}" id="card-${item.id}">
+      <div class="card-top" onclick="toggleExpand(${item.id})">
+        <div class="card-left">
+          <div class="row-num">#${idx+1}</div>
+          <div class="product-info">
+            <div class="product-title">${item.title}</div>
+            ${variant ? `<div class="product-variant">${variant}</div>` : ''}
+          </div>
+        </div>
+        <div class="card-right">
+          <div class="sku-preview">${item.final_sku || '—'}</div>
+          <div class="score-ring ${scoreClass}">${item.score}%</div>
+          <div class="conf-badge ${confClass}">${confLabel}</div>
+        </div>
+      </div>
+      <div class="card-body ${isExpanded ? 'open' : ''}" id="body-${item.id}">
+        <div class="section-label">Supplier suggestions</div>
+        <div class="suggestions">${suggestionsHtml}</div>
+        <div class="section-label">Manual SKU override</div>
+        <div class="manual-section">
+          <input class="manual-input" id="manual-${item.id}" type="text" placeholder="Type SKU manually (e.g. BA-0001)" value="${item.final_sku || ''}" oninput="onManualInput(${item.id}, this.value)" />
+        </div>
+        <div class="actions">
+          <button class="btn btn-approve" onclick="approveItem(${item.id})">✅ Approve</button>
+          <button class="btn btn-correct" onclick="correctItem(${item.id})">✏️ Save correction</button>
+          <button class="btn btn-skip" onclick="skipItem(${item.id})">Skip</button>
+          ${item.status !== 'pending' ? `<button class="btn btn-undo" onclick="undoItem(${item.id})">↩ Undo</button>` : ''}
+        </div>
+      </div>
+    </div>`;
+  }).join('');
+  updateStats();
+}
+
+function toggleExpand(id) {
+  expandedId = expandedId === id ? null : id;
+  render();
+  if (expandedId !== null) setTimeout(() => document.getElementById(`card-${id}`)?.scrollIntoView({behavior:'smooth', block:'nearest'}), 50);
+}
+function selectSuggestion(id, sku, ean) {
+  const item = items.find(i => i.id === id);
+  if (item) { item.final_sku = sku; item.final_ean = ean; }
+  const inp = document.getElementById(`manual-${id}`);
+  if (inp) inp.value = sku;
+  render();
+}
+function onManualInput(id, val) {
+  const item = items.find(i => i.id === id);
+  if (item) item.final_sku = val.trim();
+}
+function approveItem(id) {
+  const item = items.find(i => i.id === id);
+  if (!item) return;
+  const inp = document.getElementById(`manual-${id}`);
+  if (inp) item.final_sku = inp.value.trim() || item.final_sku;
+  item.status = 'approved';
+  expandedId = null;
+  render();
+  const nextPending = items.find(i => i.status === 'pending');
+  if (nextPending) { expandedId = nextPending.id; render(); }
+}
+function correctItem(id) {
+  const item = items.find(i => i.id === id);
+  if (!item) return;
+  const inp = document.getElementById(`manual-${id}`);
+  if (inp) item.final_sku = inp.value.trim() || item.final_sku;
+  item.status = 'corrected';
+  expandedId = null;
+  render();
+}
+function skipItem(id) {
+  const item = items.find(i => i.id === id);
+  if (item) item.status = 'skipped';
+  expandedId = null;
+  render();
+}
+function undoItem(id) {
+  const item = items.find(i => i.id === id);
+  if (item) item.status = 'pending';
+  render();
+}
+function setFilter(f, el) {
+  currentFilter = f;
+  document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+  el.classList.add('active');
+  render();
+}
+function setSearch(v) { searchQuery = v; render(); }
+function exportCSV() {
+  const approvedItems = items.filter(i => i.status === 'approved' || i.status === 'corrected');
+  if (!approvedItems.length) { alert('No approved or corrected items to export yet!'); return; }
+  const lines = ['Handle,Variant SKU,Variant Barcode,Confidence,Match Score'];
+  approvedItems.forEach(i => lines.push(`"${i.handle}","${i.final_sku || ''}","${i.suggested_ean || ''}","${i.confidence}","${i.score}%"`));
+  const blob = new Blob([lines.join('\n')], {type:'text/csv'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'nutri_approved_skus.csv';
+  a.click();
+}
+document.addEventListener('keydown', e => {
+  if (e.target.tagName === 'INPUT') return;
+  const filtered = getFiltered();
+  const ids = filtered.map(i => i.id);
+  const cur = ids.indexOf(expandedId);
+  if (e.key === 'ArrowDown') { const next = ids[cur+1]; if (next !== undefined) { expandedId = next; render(); document.getElementById(`card-${next}`)?.scrollIntoView({behavior:'smooth',block:'nearest'}); } }
+  if (e.key === 'ArrowUp') { const prev = ids[cur-1]; if (prev !== undefined) { expandedId = prev; render(); document.getElementById(`card-${prev}`)?.scrollIntoView({behavior:'smooth',block:'nearest'}); } }
+  if (e.key === 'a' && expandedId !== null) approveItem(expandedId);
+  if (e.key === 's' && expandedId !== null) skipItem(expandedId);
+  if (e.key === 'Enter' && filtered.length) { expandedId = expandedId === null ? ids[0] : null; render(); }
+});
+render();
+</script>
+</body>
+</html>
